@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>신나는 어휘 짱! 🎵</title>
+<link href="https://fonts.googleapis.com/css2?family=Nanum+Gothic:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--primary:#FF7EB9;--secondary:#7EB1FF;--success:#4CAF50;--error:#FF5252;--bg:#FFF9E3;--point:#FFD93D;}
+*{box-sizing:border-box;}
+body{font-family:'Nanum Gothic',sans-serif;background:var(--bg);margin:0;padding:20px;color:#333;-webkit-tap-highlight-color:transparent;}
+.container{background:#fff;width:100%;max-width:600px;min-height:85vh;padding:30px;border-radius:30px;box-shadow:0 10px 30px rgba(0,0,0,.1);border:6px solid var(--point);margin:auto;position:relative;}
+h1{text-align:center;color:#FF5F9E;font-size:28px;margin-bottom:20px;}
+.session-grid{display:grid;grid-template-columns:1fr 1fr;gap:15px;}
+.options-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.option-btn{padding:18px;background:#fff;border:3px solid #eee;border-radius:20px;cursor:pointer;text-align:center;font-size:18px;font-weight:800;font-family:inherit;transition:.2s;box-shadow:0 5px 0 #eee;}
+.option-btn:active{transform:translateY(3px);box-shadow:none;}
+.info-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px;font-weight:800;color:#666;font-size:14px;}
+.bgm-toggle{background:#FFF3C4;border:2px solid var(--point);border-radius:12px;padding:6px 12px;font-size:16px;cursor:pointer;font-family:inherit;}
+.question-card{background:#fdfdfd;border:2px solid #f0f0f0;padding:20px;border-radius:20px;margin-bottom:20px;}
+.question-title{font-size:17px;font-weight:800;color:var(--secondary);margin-bottom:10px;display:block;}
+.question-text{font-size:21px;font-weight:800;line-height:1.5;background:#fff;padding:15px;border-radius:15px;border:1px solid #eee;margin-bottom:20px;white-space:pre-wrap;}
+.input-wrapper{display:flex;gap:10px;}
+input[type=text]{flex:1;padding:15px;font-size:18px;border:3px solid var(--secondary);border-radius:12px;text-align:center;font-weight:bold;font-family:inherit;min-width:0;}
+.mic-btn{width:58px;background:#FFEDF6;border:3px solid var(--primary);border-radius:12px;font-size:22px;cursor:pointer;flex-shrink:0;}
+.mic-btn.active{background:var(--error);color:#fff;animation:blink .8s infinite;}
+.mic-msg{margin-top:10px;font-size:13px;font-weight:bold;color:#E9556D;line-height:1.5;text-align:center;min-height:18px;}
+.main-btn{width:100%;padding:20px;background:var(--primary);color:#fff;border:none;border-radius:20px;font-size:20px;font-weight:800;font-family:inherit;box-shadow:0 6px 0 #d64a85;cursor:pointer;}
+.mark-box{position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);font-size:150px;opacity:0;pointer-events:none;transition:opacity .3s;z-index:100;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.45}}
+.result-item{display:flex;align-items:flex-start;padding:10px;border-bottom:1px dashed #ccc;gap:8px;}
+.notice{background:#FFF3C4;border:2px dashed #E0B400;border-radius:15px;padding:12px;font-size:13px;font-weight:bold;color:#8a6d00;line-height:1.6;margin-top:15px;}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div id="mark" class="mark-box">⭕</div>
+
+  <div id="start-screen">
+    <h1>🎵 신나는 어휘 짱 도전!</h1>
+    <p style="text-align:center;font-weight:bold;color:#888;">회차를 누르면 신나는 음악과 함께 시작해요!</p>
+    <div class="session-grid" id="session-btns"></div>
+    <div id="env-notice" class="notice" style="display:none;"></div>
+  </div>
+
+  <div id="quiz-screen" style="display:none;">
+    <div class="info-bar">
+      <span id="session-title">회차</span>
+      <button class="bgm-toggle" onclick="toggleBGM()" id="bgm-btn">🔊 음악</button>
+      <span id="progress-text">1 / 20</span>
+    </div>
+    <div class="question-card">
+      <span id="q-title" class="question-title">문항 번호 및 유형</span>
+      <div id="q-content" class="question-text">문제 내용</div>
+      <div id="answer-area"></div>
+      <div id="mic-msg" class="mic-msg"></div>
+    </div>
+    <button onclick="submitAnswer()" class="main-btn">정답 확인하기! ➔</button>
+  </div>
+
+  <div id="result-screen" style="display:none;">
+    <h1>🎓 학습 결과 리포트</h1>
+    <div id="feedback" style="text-align:center;font-size:22px;font-weight:800;margin-bottom:10px;"></div>
+    <div id="score" style="text-align:center;font-size:50px;color:var(--primary);font-weight:900;margin-bottom:20px;">0점</div>
+    <div id="review-list" style="max-height:300px;overflow-y:auto;background:#fff;padding:15px;border-radius:15px;"></div>
+    <button onclick="location.reload()" class="main-btn" style="margin-top:20px;background:var(--secondary);box-shadow:0 6px 0 #4a90e2;">처음으로 돌아가기</button>
+  </div>
+</div>
+
+<script>
+/* ══════════════════════════════════════════
+   1. 학습 데이터
+   ══════════════════════════════════════════ */
+const quizPool = [
+  {w:"통치권",d:"국민과 국토를 다스리는 국가의 최고 지배권",ex:"국왕에게 모든 ( )이 있었다."},
+  {w:"간척",d:"바다나 호수 일부를 막아 흙으로 메꿔 육지로 만드는 것",ex:"대규모 ( ) 사업이 진행되었다."},
+  {w:"단열",d:"물체 사이에 열이 통하지 않도록 막는 것",ex:"이 벽은 ( ) 효과가 좋다."},
+  {w:"제방",d:"물가에 흙이나 돌 등을 쌓은 둑",ex:"강을 따라 쌓은 ( )이 무너졌다."},
+  {w:"고립",d:"장소를 벗어날 수 없는 상태",ex:"폭설로 마을이 ( )되었다."},
+  {w:"장엄",d:"씩씩하고 웅장하며 위엄 있음",ex:"풍경이 매우 ( )했다."},
+  {w:"손이 달리다",d:"일손이 모자라다",ex:"가게에 손님이 많아 ( )."},
+  {w:"전무후무",d:"이전에도 없었고 앞으로도 없음",ex:"이것은 ( )한 기록이다."},
+  {w:"혼비백산",d:"몹시 놀라 넋을 잃음",ex:"사고 소식에 모두 ( )했다."},
+  {w:"계기",d:"어떤 일이 일어나는 원인이나 기회",ex:"마음을 고쳐먹은 ( )가 되었다."},
+  {w:"노심초사",d:"몹시 마음을 쓰며 애를 태움",ex:"어머니는 ( )하며 기다리셨다."},
+  {w:"쪽박을 깨다",d:"일을 망치다",ex:"다 된 밥에 ( ) 깨지 마라."},
+  {w:"작심삼일",d:"결심이 사흘을 가지 못함",ex:"계획이 ( )이 되지 않게 해라."},
+  {w:"동문서답",d:"엉뚱한 대답",ex:"질문에 ( )하지 마세요."},
+  {w:"황무지",d:"내버려 두어 거친 땅",ex:"이곳은 원래 ( )였다."},
+  {w:"도출",d:"판단과 결론을 끌어냄",ex:"결론을 ( )하는 과정이다."}
+];
+while(quizPool.length < 120){ quizPool.push({...quizPool[Math.floor(Math.random()*quizPool.length)]}); }
+
+let session=[], answers=[], idx=0, score=0;
+const circle=['①','②','③','④'];
+
+/* ══════════════════════════════════════════
+   2. 오디오 엔진 (신나는 리듬 BGM)
+   ══════════════════════════════════════════ */
+let actx=null, masterBGM=null, noiseBuf=null;
+
+function getCtx(){
+  if(!actx){
+    actx = new (window.AudioContext||window.webkitAudioContext)();
+    masterBGM = actx.createGain();
+    masterBGM.gain.value = 0.16;      // BGM 전체 볼륨 (효과음보다 작게)
+    masterBGM.connect(actx.destination);
+    // 노이즈 버퍼 (드럼용) 미리 생성
+    const len = actx.sampleRate * 0.5;
+    noiseBuf = actx.createBuffer(1, len, actx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for(let i=0;i<len;i++) d[i] = Math.random()*2-1;
+  }
+  if(actx.state === 'suspended') actx.resume();
+  return actx;
+}
+
+/* ── 악기 음색 ── */
+function kick(t){
+  const c=getCtx(), o=c.createOscillator(), g=c.createGain();
+  o.type='sine';
+  o.frequency.setValueAtTime(160,t);
+  o.frequency.exponentialRampToValueAtTime(45,t+0.13);
+  g.gain.setValueAtTime(1.0,t);
+  g.gain.exponentialRampToValueAtTime(0.001,t+0.22);
+  o.connect(g); g.connect(masterBGM); o.start(t); o.stop(t+0.25);
+}
+function snare(t){
+  const c=getCtx();
+  const s=c.createBufferSource(); s.buffer=noiseBuf;
+  const f=c.createBiquadFilter(); f.type='bandpass'; f.frequency.value=1900; f.Q.value=0.8;
+  const g=c.createGain();
+  g.gain.setValueAtTime(0.55,t);
+  g.gain.exponentialRampToValueAtTime(0.001,t+0.16);
+  s.connect(f); f.connect(g); g.connect(masterBGM); s.start(t); s.stop(t+0.2);
+}
+function hat(t, accent){
+  const c=getCtx();
+  const s=c.createBufferSource(); s.buffer=noiseBuf;
+  const f=c.createBiquadFilter(); f.type='highpass'; f.frequency.value=8000;
+  const g=c.createGain();
+  g.gain.setValueAtTime(accent?0.28:0.12,t);
+  g.gain.exponentialRampToValueAtTime(0.001,t+(accent?0.08:0.04));
+  s.connect(f); f.connect(g); g.connect(masterBGM); s.start(t); s.stop(t+0.1);
+}
+function bass(t, freq, dur){
+  const c=getCtx(), o=c.createOscillator(), g=c.createGain(), f=c.createBiquadFilter();
+  o.type='square'; o.frequency.value=freq;
+  f.type='lowpass'; f.frequency.value=700;
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.linearRampToValueAtTime(0.35,t+0.01);
+  g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(f); f.connect(g); g.connect(masterBGM); o.start(t); o.stop(t+dur+0.05);
+}
+function lead(t, freq, dur){
+  const c=getCtx();
+  [0,3].forEach((det,i)=>{                    // 살짝 디튠해서 두툼한 소리
+    const o=c.createOscillator(), g=c.createGain();
+    o.type = i? 'triangle':'square';
+    o.frequency.value = freq * Math.pow(2, det/1200);
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.linearRampToValueAtTime(i?0.14:0.20, t+0.015);
+    g.gain.exponentialRampToValueAtTime(0.001, t+dur);
+    o.connect(g); g.connect(masterBGM); o.start(t); o.stop(t+dur+0.05);
+  });
+}
+
+/* ── 음정 ── */
+const N={C3:130.81,D3:146.83,E3:164.81,F3:174.61,G3:196.00,A3:220.00,
+         C4:261.63,D4:293.66,E4:329.63,F4:349.23,G4:392.00,A4:440.00,B4:493.88,
+         C5:523.25,D5:587.33,E5:659.25,F5:698.46,G5:783.99,A5:880.00,B5:987.77,C6:1046.50,E6:1318.51};
+
+/* ── 4마디 × 16스텝 패턴 (C - G - Am - F 진행) ── */
+const KICK  = [1,0,0,0, 0,0,1,0, 0,0,1,0, 0,0,0,0];
+const SNARE = [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,1];
+const BASS_ROOT = [N.C3, N.G3, N.A3, N.F3];
+const BASS_PAT  = [1,0,1,0, 1,0,1,1, 1,0,1,0, 1,0,1,0];
+
+const MELODY = [
+  [N.E5,0,N.G5,0, N.C6,0,N.G5,0,  N.E5,0,0,N.D5,  N.E5,0,0,0],
+  [N.D5,0,N.G5,0, N.B5,0,N.G5,0,  N.D5,0,0,N.E5,  N.D5,0,0,0],
+  [N.A4,0,N.C5,0, N.E5,0,N.C6,0,  N.A5,0,0,N.G5,  N.A5,0,0,0],
+  [N.F5,0,N.A5,0, N.C6,0,N.A5,0,  N.G5,0,0,N.F5,  N.G5,0,0,N.B5]
+];
+
+const BPM = 132;
+const STEP = 60/BPM/4;          // 16분음표 길이
+let step=0, nextTime=0, schedTimer=null, bgmOn=true, bgmRunning=false;
+
+function scheduleStep(s, t){
+  const bar = Math.floor(s/16), i = s%16;
+  if(KICK[i])  kick(t);
+  if(SNARE[i]) snare(t);
+  if(i%2===0)  hat(t, i%4===0);                        // 8분음표 하이햇
+  if(BASS_PAT[i]) bass(t, BASS_ROOT[bar] * (i>=8?2:1), STEP*1.6);
+  const m = MELODY[bar][i];
+  if(m) lead(t, m, STEP*1.8);
+}
+
+function scheduler(){
+  const c=getCtx();
+  while(nextTime < c.currentTime + 0.15){
+    scheduleStep(step, nextTime);
+    nextTime += STEP;
+    step = (step+1) % 64;
+  }
+}
+function startBGM(){
+  if(bgmRunning || !bgmOn) return;
+  const c=getCtx();
+  step=0; nextTime = c.currentTime + 0.08;
+  bgmRunning = true;
+  schedTimer = setInterval(scheduler, 25);
+}
+function stopBGM(){
+  clearInterval(schedTimer); schedTimer=null; bgmRunning=false;
+}
+function toggleBGM(){
+  bgmOn = !bgmOn;
+  document.getElementById('bgm-btn').innerText = bgmOn ? '🔊 음악' : '🔇 음악';
+  bgmOn ? startBGM() : stopBGM();
+}
+/* 음성인식 중에는 BGM을 잠깐 줄여 마이크 간섭 방지 */
+function duckBGM(on){
+  if(!masterBGM) return;
+  masterBGM.gain.setTargetAtTime(on?0.0:0.16, actx.currentTime, 0.05);
+}
+
+/* ── 효과음 ── */
+function beep(freq,type,dur,vol){
+  const c=getCtx(), o=c.createOscillator(), g=c.createGain();
+  o.type=type; o.frequency.value=freq;
+  g.gain.setValueAtTime(vol||0.35, c.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime+dur);
+  o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime+dur);
+}
+function soundCorrect(){                       // 딩동댕 + 반짝
+  [[N.C5,0],[N.E5,80],[N.G5,160],[N.C6,240]].forEach(([f,d])=>setTimeout(()=>beep(f,'sine',.3),d));
+  setTimeout(()=>beep(N.E6,'triangle',.35,.2),330);
+}
+function soundWrong(){                         // 뿌우 하강음
+  beep(N.G4,'sawtooth',.18,.25);
+  setTimeout(()=>beep(311.13,'sawtooth',.4,.25),170);
+}
+
+/* ══════════════════════════════════════════
+   3. 화면 흐름
+   ══════════════════════════════════════════ */
+const menu=document.getElementById('session-btns');
+for(let i=1;i<=6;i++){
+  const b=document.createElement('button');
+  b.className='option-btn';
+  b.innerHTML=`⭐ ${i}회차 ⭐`;
+  b.onclick=()=>{
+    getCtx(); startBGM();                       // 첫 터치에서 오디오 활성화
+    session = quizPool.slice((i-1)*20, i*20);
+    answers = new Array(20).fill('');
+    idx=0; score=0;
+    document.getElementById('start-screen').style.display='none';
+    document.getElementById('quiz-screen').style.display='block';
+    document.getElementById('session-title').innerText=`제 ${i}회차`;
+    show();
+  };
+  menu.appendChild(b);
+}
+
+function show(){
+  const q=session[idx], num=idx+1;
+  document.getElementById('progress-text').innerText=`${num} / 20`;
+  document.getElementById('mic-msg').innerText='';
+  const area=document.getElementById('answer-area'); area.innerHTML='';
+  const type=(idx%5)+1;
+
+  if(type===1||type===2||type===5){
+    if(type===1){
+      document.getElementById('q-title').innerText=`${num}. 뜻을 보고 단어를 입력하세요.`;
+      document.getElementById('q-content').innerText=`뜻: "${q.d}"`;
+    }else{
+      document.getElementById('q-title').innerText=`${num}. 빈칸에 알맞은 단어를 입력하세요.`;
+      document.getElementById('q-content').innerText=`문장: "${q.ex}"`;
+    }
+    area.innerHTML=`<div class="input-wrapper">
+        <input type="text" id="ans-input" placeholder="정답을 입력하세요" autocomplete="off"
+               onkeydown="if(event.key==='Enter')submitAnswer()">
+        <button id="mic-btn" class="mic-btn" onclick="startVoice()">🎤</button></div>`;
+  }else{
+    if(type===3){
+      document.getElementById('q-title').innerText=`${num}. 단어의 뜻을 고르세요.`;
+      document.getElementById('q-content').innerText=`단어: [${q.w}]`;
+    }else{
+      document.getElementById('q-title').innerText=`${num}. 뜻에 맞는 단어를 고르세요.`;
+      document.getElementById('q-content').innerText=`"${q.d}"`;
+    }
+    const correctVal = (type===3)? q.d : q.w;
+    let opts=[correctVal];
+    while(opts.length<4){
+      const r=quizPool[Math.floor(Math.random()*quizPool.length)];
+      const v=(type===3)? r.d : r.w;
+      if(!opts.includes(v)) opts.push(v);
+    }
+    opts.sort(()=>Math.random()-0.5);
+    const grid=document.createElement('div'); grid.className='options-grid';
+    opts.forEach((o,i)=>{
+      const b=document.createElement('button');
+      b.className='option-btn'; b.style.fontSize='14px'; b.style.lineHeight='1.4';
+      b.innerHTML=`${circle[i]} ${o}`;
+      b.onclick=()=>{ answers[idx]=o; submitAnswer(); };
+      grid.appendChild(b);
+    });
+    area.appendChild(grid);
+  }
+}
+
+function submitAnswer(){
+  const q=session[idx], type=(idx%5)+1;
+  const correct = (type===3)? q.d : q.w;
+  const el=document.getElementById('ans-input');
+  const user = answers[idx] || (el? el.value.trim() : '');
+  if(!user) return;
+  answers[idx]=user;
+
+  const mark=document.getElementById('mark');
+  if(user===correct){ score++; soundCorrect(); mark.innerText='⭕'; mark.style.color='var(--success)'; }
+  else{ soundWrong(); mark.innerText='❌'; mark.style.color='var(--error)'; }
+  mark.style.opacity='1';
+  setTimeout(()=>{ mark.style.opacity='0'; idx++; idx<20? show() : showResult(); },800);
+}
+
+function showResult(){
+  stopBGM();
+  document.getElementById('quiz-screen').style.display='none';
+  document.getElementById('result-screen').style.display='block';
+  const s=Math.round(score/20*100);
+  document.getElementById('score').innerText=`${s}점`;
+  document.getElementById('feedback').innerText =
+    s===100?'🏆 완벽한 어휘 천재!': s>=80?'🌟 정말 잘했어요!': s>=60?'👍 조금만 더 노력해요!':'💪 다시 한번 도전해봐요!';
+  const list=document.getElementById('review-list'); list.innerHTML='';
+  session.forEach((q,i)=>{
+    const t=(i%5)+1, correct=(t===3)? q.d : q.w, ok = answers[i]===correct;
+    list.innerHTML += `<div class="result-item">
+      <span style="color:${ok?'green':'red'};font-weight:bold;font-size:18px;min-width:22px;">${ok?'O':'X'}</span>
+      <span><b>${i+1}번</b>: ${correct}
+      ${ok?'':`<br><span style="color:#aaa;font-size:13px;">내 답: ${answers[i]||'미응답'}</span>`}</span></div>`;
+  });
+}
+
+/* ══════════════════════════════════════════
+   4. 음성 인식 (마이크) — 완전 재작성
+   ══════════════════════════════════════════ */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recog=null, listening=false;
+
+function micMsg(txt){ document.getElementById('mic-msg').innerText = txt; }
+function micOff(){
+  listening=false;
+  const b=document.getElementById('mic-btn');
+  if(b) b.classList.remove('active');
+  duckBGM(false);
+}
+
+if(SR){
+  recog = new SR();
+  recog.lang='ko-KR';
+  recog.continuous=false;
+  recog.interimResults=false;
+  recog.maxAlternatives=1;
+
+  recog.onresult = e=>{
+    const txt = e.results[0][0].transcript.trim();   // ✅ 올바른 접근 경로
+    const inp = document.getElementById('ans-input');
+    if(inp) inp.value = txt;
+    micMsg('🎤 인식: ' + txt);
+    micOff();
+  };
+  recog.onerror = e=>{
+    const map={
+      'not-allowed':'마이크 권한이 거부됐어요. 주소창 왼쪽 자물쇠 → 권한 → 마이크를 "허용"으로 바꿔주세요.',
+      'service-not-allowed':'브라우저가 음성 인식을 차단했어요. https 주소로 접속했는지 확인해 주세요.',
+      'network':'인터넷 연결이 필요해요. 음성 인식은 온라인에서만 작동합니다.',
+      'no-speech':'소리가 들리지 않았어요. 🎤를 다시 눌러 말해 보세요.',
+      'audio-capture':'마이크를 찾을 수 없어요. 다른 앱이 마이크를 쓰고 있는지 확인해 주세요.',
+      'aborted':''
+    };
+    micMsg(map[e.error] !== undefined ? map[e.error] : ('오류: ' + e.error));
+    micOff();
+  };
+  recog.onend = micOff;
+}
+
+async function startVoice(){
+  // ① 브라우저 지원 확인
+  if(!SR){ micMsg('이 브라우저는 음성 인식을 지원하지 않아요. 크롬으로 열어 주세요.'); return; }
+
+  // ② 보안 컨텍스트 확인 — file:// 에서는 마이크 사용 불가!
+  if(!window.isSecureContext){
+    micMsg('⚠️ 마이크는 https:// 주소에서만 작동해요.\n파일(file://)로 열면 브라우저가 마이크를 막습니다. 아래 안내대로 웹에 올려서 실행해 주세요.');
+    return;
+  }
+
+  // ③ 이미 듣고 있으면 중지 (중복 실행 방지)
+  if(listening){ try{ recog.stop(); }catch(e){} micOff(); return; }
+
+  // ④ 마이크 권한 먼저 요청
+  try{
+    if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
+      const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+      stream.getTracks().forEach(t=>t.stop());   // 권한만 확인하고 즉시 해제
+    }
+  }catch(err){
+    micMsg('마이크 권한이 필요해요. 브라우저가 물어보면 "허용"을 눌러 주세요.');
+    return;
+  }
+
+  // ⑤ 인식 시작 (BGM은 잠시 음소거)
+  try{
+    duckBGM(true);
+    recog.start();
+    listening = true;
+    document.getElementById('mic-btn').classList.add('active');
+    micMsg('🎤 듣고 있어요… 또박또박 말해 주세요!');
+  }catch(e){
+    micOff();
+    micMsg('마이크를 시작할 수 없어요. 잠시 후 다시 눌러 주세요.');
+  }
+}
+
+/* 시작 화면에서 환경 경고 미리 안내 */
+(function(){
+  if(!window.isSecureContext){
+    const n=document.getElementById('env-notice');
+    n.style.display='block';
+    n.innerHTML='⚠️ 지금은 <b>파일(file://)</b>로 열려 있어 <b>마이크(🎤)가 작동하지 않습니다.</b><br>'+
+                '문제 풀이와 음악은 정상 작동해요. 마이크까지 쓰려면 GitHub Pages 등 <b>https 주소</b>로 올려서 접속해 주세요.';
+  }
+})();
+</script>
+</body>
+</html>
